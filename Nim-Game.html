@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title> 님(Nim) 게임</title>
+    <style>
+        body { font-family: 'Malgun Gothic', sans-serif; text-align: center; background-color: #f0f8ff; padding: 20px; }
+        .container { max-width: 600px; margin: 0 auto; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        h1 { color: #2c3e50; }
+        .stone { display: inline-block; width: 30px; height: 30px; background-color: #34495e; border-radius: 50%; margin: 5px; box-shadow: 2px 2px 5px rgba(0,0,0,0.3); }
+        .info-box { background-color: #e8f6f3; padding: 15px; border-radius: 10px; margin: 20px 0; font-size: 1.2em; font-weight: bold; color: #16a085; }
+        input[type="number"] { width: 80px; padding: 10px; font-size: 1.1em; text-align: center; border: 2px solid #bdc3c7; border-radius: 5px; }
+        button { padding: 10px 20px; font-size: 1.1em; cursor: pointer; background-color: #3498db; color: white; border: none; border-radius: 5px; transition: 0.3s; margin: 5px; }
+        button:hover { background-color: #2980b9; }
+        #log { margin-top: 20px; text-align: left; background: #ecf0f1; padding: 15px; border-radius: 5px; height: 150px; overflow-y: auto; font-size: 0.95em; }
+        .highlight { color: #e74c3c; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🎲 님(Nim) 게임</h1>
+    
+    <div id="setupArea">
+        <p>처음 바둑돌의 개수를 정해주세요.</p>
+        <input type="number" id="initialStones" value="10" min="2" max="100"> 개
+        <button onclick="startGame()">게임 시작</button>
+    </div>
+
+    <div id="gameArea" style="display: none;">
+        <div id="stoneContainer"></div>
+        <div class="info-box">
+            남은 바둑돌: <span id="remainCount" class="highlight">0</span> 개<br>
+            가져갈 수 있는 최대 개수: <span id="maxCount" class="highlight">0</span> 개
+        </div>
+        
+        <div>
+            내가 가져갈 개수: <input type="number" id="userTake" value="1" min="1">
+            <button onclick="userMove()">가져가기</button>
+        </div>
+    </div>
+
+    <div id="log"><strong>[게임 기록]</strong><br></div>
+</div>
+
+<script>
+    let totalStones = 0;
+    let maxAllowed = 0;
+    let isFirstTurn = true;
+
+    function startGame() {
+        totalStones = parseInt(document.getElementById('initialStones').value);
+        if(totalStones < 2) { alert("돌은 최소 2개 이상이어야 합니다."); return; }
+        
+        maxAllowed = totalStones - 1;
+        isFirstTurn = true;
+        
+        document.getElementById('setupArea').style.display = 'none';
+        document.getElementById('gameArea').style.display = 'block';
+        document.getElementById('log').innerHTML = '<strong>[게임 기록]</strong><br>게임을 시작합니다. 선공입니다!<br>';
+        
+        updateUI();
+    }
+
+    function updateUI() {
+        document.getElementById('remainCount').innerText = totalStones;
+        document.getElementById('maxCount').innerText = maxAllowed;
+        
+        const stoneContainer = document.getElementById('stoneContainer');
+        stoneContainer.innerHTML = '';
+        for(let i=0; i<totalStones; i++) {
+            let stone = document.createElement('div');
+            stone.className = 'stone';
+            stoneContainer.appendChild(stone);
+        }
+        document.getElementById('userTake').max = maxAllowed;
+    }
+
+    function addLog(msg) {
+        const log = document.getElementById('log');
+        log.innerHTML += msg + '<br>';
+        log.scrollTop = log.scrollHeight;
+    }
+
+    function userMove() {
+        let take = parseInt(document.getElementById('userTake').value);
+        if(isNaN(take) || take < 1 || take > maxAllowed) {
+            alert(`1개부터 ${maxAllowed}개까지만 가져갈 수 있습니다!`);
+            return;
+        }
+
+        totalStones -= take;
+        addLog(`👤 나: ${take}개 가져감. (남은 돌: ${totalStones}개)`);
+        
+        if(totalStones === 0) {
+            updateUI();
+            addLog("<span class='highlight'>🎉 축하합니다! 당신이 승리했습니다!</span>");
+            endGame();
+            return;
+        }
+
+        maxAllowed = take * 2;
+        isFirstTurn = false;
+        updateUI();
+        
+        setTimeout(computerMove, 1000); // 1초 후 컴퓨터 차례
+        document.getElementById('gameArea').style.pointerEvents = 'none'; // 컴퓨터 차례에 클릭 방지
+    }
+
+    function computerMove() {
+        let take = getComputerBestMove(totalStones, maxAllowed);
+        totalStones -= take;
+        addLog(`💻 컴퓨터: ${take}개 가져감. (남은 돌: ${totalStones}개)`);
+
+        if(totalStones === 0) {
+            updateUI();
+            addLog("<span class='highlight'>💀 컴퓨터가 승리했습니다. 다시 도전해 보세요!</span>");
+            endGame();
+            return;
+        }
+
+        maxAllowed = take * 2;
+        updateUI();
+        document.getElementById('gameArea').style.pointerEvents = 'auto'; // 다시 클릭 허용
+    }
+
+    // 제켄도르프 정리를 이용한 컴퓨터의 완벽한 인공지능
+    function getComputerBestMove(stones, max) {
+        if(stones <= max) return stones; // 한 번에 다 가져갈 수 있으면 무조건 승리
+
+        let fib = [1, 2];
+        while (fib[fib.length - 1] < stones) {
+            fib.push(fib[fib.length - 1] + fib[fib.length - 2]);
+        }
+
+        let temp = stones;
+        let smallestFib = 0;
+        
+        for (let i = fib.length - 1; i >= 0; i--) {
+            if (fib[i] <= temp) {
+                smallestFib = fib[i];
+                temp -= fib[i];
+            }
+        }
+
+        // 가장 작은 피보나치 수가 현재 한도(max) 이하라면 그것을 가져감 (필승 전략)
+        if (smallestFib <= max) {
+            return smallestFib;
+        } else {
+            // 필승이 불가능한 상태라면 게임을 최대한 끌기 위해 1개를 가져감
+            return 1;
+        }
+    }
+
+    function endGame() {
+        document.getElementById('gameArea').style.pointerEvents = 'auto';
+        document.getElementById('setupArea').style.display = 'block';
+        document.getElementById('gameArea').style.display = 'none';
+        document.getElementById('initialStones').value = 10;
+    }
+</script>
+
+</body>
+</html>
